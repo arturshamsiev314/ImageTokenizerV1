@@ -1,0 +1,30 @@
+defaults:
+  - _self_
+  - attempt: null
+
+mode: training
+canvas_size: 32
+training:
+  seed_torch: 43
+  seed_random: 43
+  number_epochs: 1001
+  samples_per_epoch: 1024
+  encoder_learning_rate: 3e-4
+  tokenizer_learning_rate: 3e-4
+  batch_size: 64
+  token_sequence_size: 96
+  min_brushstrokes: 7
+  max_brushstrokes: 23
+  tensorboard_dir: "runs/vit_tokenizer/v5"
+  model_version: "v5"
+  validation: false
+  save_every_epoch: 100
+  image_dataset: "C:/Users/Arthan/PycharmProjects/datasets/tiny_hat/with_classes"
+encoder_model:
+  embedding_dims: 352
+  num_layers: 4
+tokenizer_model:
+  embedding_dims: 352
+  num_layers: 4
+inference:
+  image_dataset: "C:/Users/Arthan/PycharmProjects/datasets/tiny_hat/with_classes"

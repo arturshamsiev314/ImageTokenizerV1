@@ -1,0 +1,11 @@
+# @package _global_
+training:
+  encoder_learning_rate: 6e-5
+  tokenizer_learning_rate: 3e-4
+  model_version: "v5-exp4"
+  encoder_model:
+    embedding_dims: 480
+    num_layers: 6
+  tokenizer_model:
+    embedding_dims: 480
+    num_layers: 6

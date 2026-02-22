@@ -1,0 +1,6 @@
+# @package _global_
+training:
+  encoder_learning_rate: 6e-5
+  tokenizer_learning_rate: 3e-4
+  tensorboard_dir: "runs/vit_tokenizer/v5-exp1"
+  model_version: "v5-exp1"
