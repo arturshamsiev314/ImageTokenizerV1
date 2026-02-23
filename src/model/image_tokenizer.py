@@ -5,10 +5,10 @@ from src.model.blocks import TransformerBlock
 
 
 class TokenizerModel(nn.Module):
-    def __init__(self, embed_dims, vocab_length, num_layers):
+    def __init__(self, embed_dims, vocab_length, num_layers, dims_per_head=32):
         super(TokenizerModel, self).__init__()
         self.embeddings = nn.Embedding(vocab_length, embed_dims)
-        self.blocks = nn.ModuleList([TransformerBlock(embed_dims, embed_dims // 32, True) for _ in range(num_layers)])
+        self.blocks = nn.ModuleList([TransformerBlock(embed_dims, embed_dims // dims_per_head, True) for _ in range(num_layers)])
         self.prediction_head = nn.Linear(embed_dims, vocab_length)
 
     def forward(self, image_embeds, tokens):

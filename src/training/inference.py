@@ -1,21 +1,23 @@
 import safetensors.torch
 import torch
 from matplotlib import pyplot as plt
+from omegaconf import DictConfig
 from torch.nn import functional as F
 from torchvision.datasets import ImageFolder
 from torchvision.transforms import v2
+
+from src.data.data_utils import render_brushstroke_tokens, BrushstrokeTokenizer
 from src.utils.model import get_device
-from src.data.data_utils import Brushstroke, render_brushstroke_tokens
 
 
-def run_inference(image_encoder, tokenizer, cfg):
+def run_inference(image_encoder, tokenizer, brushstroke_tokenizer: BrushstrokeTokenizer, cfg: DictConfig):
     image_encoder_path = f"models/tokenizer_img_encoder_{cfg.training.model_version}/model.safetensors"
     image_tokenizer_path = f"models/tokenizer_auto_{cfg.training.model_version}/model.safetensors"
     safetensors.torch.load_model(image_encoder, image_encoder_path)
     safetensors.torch.load_model(tokenizer, image_tokenizer_path)
 
     hat_dataset = ImageFolder(cfg.inference.image_dataset, transform=v2.Compose([
-        v2.Resize(32),
+        v2.Resize(brushstroke_tokenizer.canvas_size),
         v2.ToTensor(),
     ]))
 
@@ -25,26 +27,27 @@ def run_inference(image_encoder, tokenizer, cfg):
     image_encoder.to(DEVICE)
     tokenizer.to(DEVICE)
     cb = sample_images.to(DEVICE)
-    img = reconstruct_image(cb, 120 * 7 - 1, image_encoder, tokenizer)
+    img = reconstruct_image(cb, 120 * 7 - 1, image_encoder, tokenizer, brushstroke_tokenizer)
 
     plt.imshow(img.cpu().permute(1, 2, 0))
     plt.axis('off')
     plt.show()
 
 
-def reconstruct_image(samples, num_tokens, encoder, predictor):
+def reconstruct_image(samples, num_tokens, encoder, predictor, brushstroke_tokenizer: BrushstrokeTokenizer):
 
     """
     :param samples: Batch of images
     :param num_tokens:
     :param encoder:
     :param predictor:
+    :param brushstroke_tokenizer:
     :return:
     """
     encoder.eval()
     predictor.eval()
 
-    image_sep_token = torch.tensor(Brushstroke.SEPARATOR, dtype=torch.long, device=get_device(encoder)).reshape(1,
+    image_sep_token = torch.tensor(brushstroke_tokenizer.get_separator_token(), dtype=torch.long, device=get_device(encoder)).reshape(1,
                                                                                                                 1).expand(
         samples.shape[0], -1, )
 
@@ -83,7 +86,7 @@ def reconstruct_image(samples, num_tokens, encoder, predictor):
         in_tokens = torch.cat([in_tokens, next_token], dim=1)
     in_tokens = in_tokens[:, 1:]
 
-    recon_image = render_brushstroke_tokens(in_tokens).to(get_device(encoder))
+    recon_image = render_brushstroke_tokens(in_tokens, brushstroke_tokenizer).to(get_device(encoder))
     sample_row = torch.cat(samples.unbind(0), dim=2)
     recon_row = torch.cat(recon_image.unbind(0), dim=2)
 

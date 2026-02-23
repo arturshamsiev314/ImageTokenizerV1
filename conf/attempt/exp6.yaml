@@ -1,0 +1,15 @@
+# @package _global_
+
+canvas_size: 48
+max_brush_size: 16
+max_brush_length: 40
+training:
+  encoder_learning_rate: 6e-5
+  tokenizer_learning_rate: 3e-4
+  model_version: "v5-exp6"
+  encoder_model:
+    embedding_dims: 480
+    num_layers: 8
+  tokenizer_model:
+    embedding_dims: 480
+    num_layers: 8

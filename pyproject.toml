@@ -12,3 +12,7 @@ dependencies = [
     "torchvision==0.22.1+cu128",
     "tqdm==4.67.1",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

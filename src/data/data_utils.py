@@ -23,24 +23,112 @@ class Brushstroke:
     length: int  # Length of the stroke in pixels (does not exceed N)
     color: int
 
-    SEPARATOR = 498
 
-    def to_tokens(self) -> list[int]:
-        h_position_r = [0, 31]
-        w_position_r = [32, 63]
-        size_r = [64, 69]
-        direction = [70, 70 + 359]
-        length_r = [430, 430 + 19]
-        color_r = [450, 450 + 47]
+class BrushstrokeTokenizer:
+
+    def __init__(self, canvas_size: int, max_brush_size: int, max_brush_length: int = 20, num_brush_angles: int = 360):
+        super().__init__()
+        self.canvas_size = canvas_size
+        self.max_brush_width = max_brush_size
+        self.num_brush_angles = num_brush_angles
+        self.max_brush_length = max_brush_length
+
+    def to_tokens(self, brushstroke: Brushstroke) -> list[int]:
+        if brushstroke.h_coord >= self.canvas_size:
+            raise ValueError(f"Incorrect y position. Should be within range [0, {self.canvas_size - 1}]")
+        if brushstroke.w_coord >= self.canvas_size:
+            raise ValueError(f"Incorrect x position. Should be within range [0, {self.canvas_size - 1}]")
+        if brushstroke.size < 1:
+            raise ValueError(f"Brushstroke size must be greater than 0")
+        if brushstroke.size > self.max_brush_width:
+            raise ValueError(f"Brushstroke size must not exceed {self.max_brush_width}")
+        if brushstroke.length < 1:
+            raise ValueError(f"Brushstroke length must be greater than 0")
+        if brushstroke.length > self.max_brush_length:
+            raise ValueError(f"Brushstroke length must not exceed {self.max_brush_length}")
+        if not 0 <= brushstroke.color < len(color_tokens):
+            raise ValueError(f"Incorrect color. Should be within range [0, {len(color_tokens) - 1}]")
 
         return [
-            self.h_coord,
-            self.w_coord + w_position_r[0],
-            self.size - 1 + size_r[0],
-            self.direction + direction[0],
-            self.length - 1 + length_r[0],
-            self.color + color_r[0],
+            brushstroke.h_coord,
+            brushstroke.w_coord + self.canvas_size,
+            brushstroke.size - 1 + self.canvas_size * 2,
+            brushstroke.direction + self.canvas_size * 2 + self.max_brush_width,
+            brushstroke.length - 1 + self.canvas_size * 2 + self.max_brush_width + self.num_brush_angles,
+            brushstroke.color + self.canvas_size * 2 + self.max_brush_width + self.num_brush_angles + self.max_brush_length,
         ]
+
+    def get_separator_token(self):
+        # Separator tokens id equals number of all brushstroke tokens
+        number = self.canvas_size * 2 + self.max_brush_width + self.num_brush_angles + self.max_brush_length + len(
+            color_tokens)
+
+        return number
+
+
+    def get_total_number_of_brush_tokens(self):
+        return self.get_separator_token() + 1
+
+
+    def get_random_brushstroke(self) -> Brushstroke:
+        min_coord, max_coord = 0, self.canvas_size
+        min_brush_width, max_brush_width = 1, self.max_brush_width
+        min_angle, max_angle = 0, self.num_brush_angles
+        min_length, max_length = 1, self.max_brush_length
+        min_color, max_color = 0, len(color_tokens) - 1
+
+        return Brushstroke(
+            h_coord=random.randint(min_coord, max_coord - 1),
+            w_coord=random.randint(min_coord, max_coord - 1),
+            size=random.randint(min_brush_width, max_brush_width - 1),
+            direction=random.randint(min_angle, max_angle - 1),
+            length=random.randint(min_length, max_length),
+            color=random.randint(min_color, max_color),
+        )
+
+    def _get_token_start_indices(self):
+        return (
+            self.canvas_size,
+            self.canvas_size * 2,
+            self.canvas_size * 2 + self.max_brush_width,
+            self.canvas_size * 2 + self.max_brush_width + self.num_brush_angles,
+            self.canvas_size * 2 + self.max_brush_width + self.num_brush_angles + self.max_brush_length,
+        )
+
+    def tokens_to_brushstrokes(self, tokens: List[int]) -> List[Brushstroke]:
+        # Split tokens into brushstroke chunks using the separator
+        chunks = []
+        current_chunk = []
+
+        for token in tokens:
+            if token == self.get_separator_token():
+                if current_chunk:
+                    chunks.append(current_chunk)
+                    current_chunk = []
+            else:
+                current_chunk.append(token)
+
+        if current_chunk:
+            chunks.append(current_chunk)
+
+        # Token ranges
+        w_start, s_start, d_start, l_start, color_start = self._get_token_start_indices()
+
+        # Convert each chunk to a Brushstroke
+        brushstrokes = []
+        for chunk in chunks:
+            if len(chunk) == 6:
+                h_coord, w_token, s_token, d_token, l_token, color_token = chunk
+                brushstrokes.append(Brushstroke(
+                    h_coord=h_coord,
+                    w_coord=w_token - w_start,
+                    size=(s_token - s_start) + 1,
+                    direction=d_token - d_start,
+                    length=(l_token - l_start) + 1,
+                    color=(color_token - color_start),
+                ))
+
+        return brushstrokes
 
 
 def hex_to_rgb(hex_str: str) -> tuple:
@@ -77,42 +165,6 @@ def hex_to_rgb(hex_str: str) -> tuple:
     b = hex_int & 0xFF
 
     return (r, g, b)
-
-
-def tokens_to_brushstrokes(tokens: List[int], sep: int = Brushstroke.SEPARATOR) -> List[Brushstroke]:
-    # Split tokens into brushstroke chunks using the separator
-    chunks = []
-    current_chunk = []
-
-    for token in tokens:
-        if token == sep:
-            if current_chunk:
-                chunks.append(current_chunk)
-                current_chunk = []
-        else:
-            current_chunk.append(token)
-
-    if current_chunk:
-        chunks.append(current_chunk)
-
-    # Token ranges
-    w_start, s_start, d_start, l_start, color_start = 32, 64, 70, 430, 450
-
-    # Convert each chunk to a Brushstroke
-    brushstrokes = []
-    for chunk in chunks:
-        if len(chunk) == 6:
-            h_coord, w_token, s_token, d_token, l_token, color_token = chunk
-            brushstrokes.append(Brushstroke(
-                h_coord=h_coord,
-                w_coord=w_token - w_start,
-                size=(s_token - s_start) + 1,
-                direction=d_token - d_start,
-                length=(l_token - l_start) + 1,
-                color=(color_token - color_start),
-            ))
-
-    return brushstrokes
 
 
 def render_brushstrokes(canvas: torch.Tensor, brushstrokes: List[Brushstroke]) -> torch.Tensor:
@@ -190,53 +242,38 @@ def render_brushstrokes(canvas: torch.Tensor, brushstrokes: List[Brushstroke]) -
     return painted
 
 
-def render_brushstroke_tokens(batch_of_tokens: torch.Tensor):
+def render_brushstroke_tokens(batch_of_tokens: torch.Tensor, brushstroke_tokenizer: BrushstrokeTokenizer):
     canvas_list = []
 
     for token_seq in batch_of_tokens:
         token_list = []
         for token in token_seq:
             token_list.append(token)
-        brushstrokes = tokens_to_brushstrokes(token_list)
-        canvas = render_brushstrokes(torch.zeros(32, 32), brushstrokes=brushstrokes)
+        brushstrokes = brushstroke_tokenizer.tokens_to_brushstrokes(token_list)
+        emtpy_canvas = torch.zeros(brushstroke_tokenizer.canvas_size, brushstroke_tokenizer.canvas_size)
+        canvas = render_brushstrokes(emtpy_canvas, brushstrokes=brushstrokes)
         canvas_list.append(canvas)
 
     return torch.stack(canvas_list)
 
 
-def generate_canvas_batch(batch_size: int, num_brushstrokes: int) -> Tuple[torch.Tensor, torch.Tensor]:
+def generate_canvas_batch(batch_size: int, num_brushstrokes: int, brushstroke_tokenizer: BrushstrokeTokenizer) -> Tuple[torch.Tensor, torch.Tensor]:
     canvas_list = []
     canvas_tokens_list = []
 
     for _ in range(batch_size):
-        brushstrokes_per_canvas = [get_random_brushstroke() for _ in range(num_brushstrokes)]
-        canvas = render_brushstrokes(torch.zeros(32, 32), brushstrokes=brushstrokes_per_canvas)
+        brushstrokes_per_canvas = [brushstroke_tokenizer.get_random_brushstroke() for _ in range(num_brushstrokes)]
+        emtpy_canvas = torch.zeros(brushstroke_tokenizer.canvas_size, brushstroke_tokenizer.canvas_size)
+        canvas = render_brushstrokes(emtpy_canvas, brushstrokes=brushstrokes_per_canvas)
 
         canvas_tokens = []
-        tokens_list = [b.to_tokens() for b in brushstrokes_per_canvas]
-        for l in tokens_list:
-            canvas_tokens.extend(l)
-            canvas_tokens.append(Brushstroke.SEPARATOR)
+        tokens_list = [brushstroke_tokenizer.to_tokens(b) for b in brushstrokes_per_canvas]
+        for ls in tokens_list:
+            canvas_tokens.extend(ls)
+            canvas_tokens.append(brushstroke_tokenizer.get_separator_token())
         canvas_tokens.pop()
 
         canvas_list.append(canvas)
         canvas_tokens_list.append(torch.tensor(canvas_tokens, dtype=torch.long))
 
     return torch.stack(canvas_list), torch.stack(canvas_tokens_list)
-
-
-def get_random_brushstroke() -> Brushstroke:
-    min_width, max_width = 0, 32
-    min_size, max_size = 1, 6
-    min_angle, max_angle = 0, 360
-    min_length, max_length = 1, 20
-    min_color, max_color = 0, 47
-
-    return Brushstroke(
-        h_coord=random.randint(min_width, max_width - 1),
-        w_coord=random.randint(min_width, max_width - 1),
-        size=random.randint(min_size, max_size - 1),
-        direction=random.randint(min_angle, max_angle - 1),
-        length=random.randint(min_length, max_length),
-        color=random.randint(min_color, max_color),
-    )

@@ -6,10 +6,10 @@ from src.model.blocks import TransformerBlock
 
 class ImageEncoderVit(nn.Module):
     """
-    Only black and white images
+
     """
 
-    def __init__(self, embed_dims, num_layers, patch_size=2):
+    def __init__(self, embed_dims, num_layers, dims_per_head=32, patch_size=2):
         super(ImageEncoderVit, self).__init__()
         num_channels = 3
         self.patch_size = patch_size
@@ -19,7 +19,7 @@ class ImageEncoderVit(nn.Module):
             nn.Linear(embed_dims * 2, embed_dims),
 
         )
-        self.blocks = nn.ModuleList([TransformerBlock(embed_dims, embed_dims // 32, False) for _ in range(num_layers)])
+        self.blocks = nn.ModuleList([TransformerBlock(embed_dims, embed_dims // dims_per_head, False) for _ in range(num_layers)])
 
         self.extra = nn.Parameter(torch.rand(1, 2, embed_dims))
 
