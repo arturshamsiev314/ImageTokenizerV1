@@ -21,6 +21,7 @@ training:
   tensorboard_dir: "runs/vit_tokenizer/v5"
   model_version: "v5"
   validation: false
+  resume_training: true
   save_every_epoch: 100
   image_dataset: "C:/Users/Arthan/PycharmProjects/datasets/tiny_hat/with_classes"
 encoder_model:

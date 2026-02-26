@@ -1,4 +1,5 @@
 import gc
+import logging
 import random
 
 import torch
@@ -13,7 +14,9 @@ from src.data.data_utils import generate_canvas_batch, Brushstroke, BrushstrokeT
 from src.model.image_encoder import ImageEncoderVit
 from src.model.image_tokenizer import TokenizerModel
 from src.training.inference import reconstruct_image_batch
-from src.utils.persistent import save_checkpoint
+from src.utils.persistent import save_checkpoint, load_checkpoint, checkpoint_exists
+
+log = logging.getLogger(__name__)
 
 
 def run_training(cfg: DictConfig, canvas_size: int, image_encoder: ImageEncoderVit, tokenizer_model: TokenizerModel, brushstroke_tokenizer: BrushstrokeTokenizer) -> None:
@@ -29,6 +32,22 @@ def run_training(cfg: DictConfig, canvas_size: int, image_encoder: ImageEncoderV
     image_encoder_optimizer = torch.optim.AdamW(image_encoder.parameters(), lr=cfg.encoder_learning_rate)
     tokenizer_model_optimizer = torch.optim.AdamW(tokenizer_model.parameters(), lr=cfg.tokenizer_learning_rate)
 
+    encoder_dir = f"models/tokenizer_img_encoder_{cfg.model_version}"
+    tokenizer_dir = f"models/tokenizer_auto_{cfg.model_version}"
+
+    start_epoch = 0
+    if cfg.resume_training and checkpoint_exists(encoder_dir) and checkpoint_exists(tokenizer_dir):
+        encoder_epoch = load_checkpoint(image_encoder, image_encoder_optimizer, encoder_dir, device=str(DEVICE))
+        tokenizer_epoch = load_checkpoint(tokenizer_model, tokenizer_model_optimizer, tokenizer_dir, device=str(DEVICE))
+        start_epoch = max(encoder_epoch, tokenizer_epoch) + 1
+        log.info(f"Resumed from checkpoint at epoch {start_epoch - 1}")
+
+    if start_epoch >= cfg.number_epochs:
+        log.info(f"Checkpoint epoch {start_epoch - 1} already meets target {cfg.number_epochs} epochs. Nothing to train.")
+        return
+
+    log.info(f"Training epochs {start_epoch} to {cfg.number_epochs - 1} on {DEVICE}")
+
     writer = SummaryWriter(f"runs/vit_tokenizer/{cfg.model_version}")
     hat_dataset = ImageFolder(cfg.image_dataset, transform=v2.Compose([
         v2.Resize(canvas_size),
@@ -37,7 +56,7 @@ def run_training(cfg: DictConfig, canvas_size: int, image_encoder: ImageEncoderV
 
     sample_images, _ = next(iter(torch.utils.data.DataLoader(dataset=hat_dataset, batch_size=35)))
     sample_images = sample_images[-5:].to(DEVICE)
-    for epoch in tqdm(iterable=range(cfg.number_epochs)):
+    for epoch in tqdm(iterable=range(start_epoch, cfg.number_epochs)):
         num_brushstrokes = random.randint(cfg.min_brushstrokes, cfg.max_brushstrokes)
         epoch_loss = 0.0
         for _ in range(cfg.samples_per_epoch // BATCH_SIZE):
@@ -82,8 +101,8 @@ def run_training(cfg: DictConfig, canvas_size: int, image_encoder: ImageEncoderV
             writer.add_scalar("Validation epoch loss", val_epoch_loss * 10 / cfg.samples_per_epoch, epoch)
         writer.add_scalar("Epoch loss", epoch_loss / cfg.samples_per_epoch, epoch)
         if epoch % cfg.save_every_epoch == 0:
-            save_checkpoint(image_encoder, None, image_encoder_optimizer, epoch, f"models/tokenizer_img_encoder_{cfg.model_version}")
-            save_checkpoint(tokenizer_model, None, tokenizer_model_optimizer, epoch, f"models/tokenizer_auto_{cfg.model_version}")
+            save_checkpoint(image_encoder, None, image_encoder_optimizer, epoch, encoder_dir)
+            save_checkpoint(tokenizer_model, None, tokenizer_model_optimizer, epoch, tokenizer_dir)
             row_compare_img, recon_image = reconstruct_image_batch(sample_images, 120 * 7 - 1, image_encoder, tokenizer_model, brushstroke_tokenizer)
             writer.add_image("Sample", row_compare_img, epoch)
             writer.add_scalar("Validation image (MSE loss)", F.mse_loss(recon_image, sample_images, reduction='sum'), epoch)

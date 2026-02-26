@@ -19,14 +19,18 @@ def save_checkpoint(model: torch.nn.Module, ema: object | None, optimizer: torch
     }, os.path.join(save_dir, 'optimizer.pt'))
 
 
-def load_checkpoint(model: torch.nn.Module, ema: object, optimizer: torch.optim.Optimizer, save_dir: str, device: str = "cuda") -> int:
+def checkpoint_exists(save_dir: str) -> bool:
     model_path = os.path.join(save_dir, 'model.safetensors')
-    ema_model_path = os.path.join(save_dir, 'model_ema.safetensors')
+    optimizer_path = os.path.join(save_dir, 'optimizer.pt')
+    return os.path.isfile(model_path) and os.path.isfile(optimizer_path)
+
+
+def load_checkpoint(model: torch.nn.Module, optimizer: torch.optim.Optimizer, save_dir: str, device: str = "cuda") -> int:
+    model_path = os.path.join(save_dir, 'model.safetensors')
     optimizer_path = os.path.join(save_dir, 'optimizer.pt')
 
-    saved_optimizer = torch.load(optimizer_path, device)
+    saved_optimizer = torch.load(optimizer_path, map_location=device)
     model.load_state_dict(safetensors.torch.load_file(model_path, device))
     optimizer.load_state_dict(saved_optimizer['optimizer_state_dict'])
-    ema.shadow = safetensors.torch.load_file(ema_model_path, device)
 
     return saved_optimizer['epoch']
