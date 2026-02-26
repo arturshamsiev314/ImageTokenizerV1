@@ -27,32 +27,33 @@ def run_inference(image_encoder, tokenizer, brushstroke_tokenizer: BrushstrokeTo
     image_encoder.to(DEVICE)
     tokenizer.to(DEVICE)
     cb = sample_images.to(DEVICE)
-    img = reconstruct_image(cb, 120 * 7 - 1, image_encoder, tokenizer, brushstroke_tokenizer)
+    img, _ = reconstruct_image_batch(cb, 120 * 7 - 1, image_encoder, tokenizer, brushstroke_tokenizer)
 
     plt.imshow(img.cpu().permute(1, 2, 0))
     plt.axis('off')
     plt.show()
 
 
-def reconstruct_image(samples, num_tokens, encoder, predictor, brushstroke_tokenizer: BrushstrokeTokenizer):
-
+def reconstruct_image_batch(source_images, num_tokens, encoder, predictor, brushstroke_tokenizer: BrushstrokeTokenizer):
     """
-    :param samples: Batch of images
+    Function takes batch of images and runs them through encoder+predictor models pipeline to predict token sequence.
+    This token sequence is then transformed into brushstrokes that are rendered on canvas to produce reconstructed image.
+    :param source_images: Batch of images to reconstruct
     :param num_tokens:
     :param encoder:
     :param predictor:
     :param brushstroke_tokenizer:
-    :return:
+    :return: Grid of images (source_images on the upper row and reconstructed images on the lower row), batch of reconstructed images
     """
     encoder.eval()
     predictor.eval()
 
     image_sep_token = torch.tensor(brushstroke_tokenizer.get_separator_token(), dtype=torch.long, device=get_device(encoder)).reshape(1,
                                                                                                                 1).expand(
-        samples.shape[0], -1, )
+        source_images.shape[0], -1, )
 
     with torch.no_grad():
-        encoded_images = encoder(samples)
+        encoded_images = encoder(source_images)
 
     temperature = 0.9
     k = 5
@@ -87,7 +88,7 @@ def reconstruct_image(samples, num_tokens, encoder, predictor, brushstroke_token
     in_tokens = in_tokens[:, 1:]
 
     recon_image = render_brushstroke_tokens(in_tokens, brushstroke_tokenizer).to(get_device(encoder))
-    sample_row = torch.cat(samples.unbind(0), dim=2)
+    sample_row = torch.cat(source_images.unbind(0), dim=2)
     recon_row = torch.cat(recon_image.unbind(0), dim=2)
 
     encoder.train()

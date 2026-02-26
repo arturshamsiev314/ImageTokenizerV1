@@ -4,7 +4,7 @@ defaults:
 
 mode: training
 canvas_size: 32
-max_brush_size: 6
+max_brush_width: 6
 max_brush_length: 20
 num_brush_angles: 360
 training:

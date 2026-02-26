@@ -4,8 +4,10 @@ from torch.nn import functional as F
 
 from src.utils.rope import make_1d_rope, apply_rope
 
-
 class AttentionLayer(nn.Module):
+    """
+    Attention layer with 1D RoPE. Can be causal or bidirectional
+    """
     def __init__(self, embed_dims, num_heads: int, theta: int, is_causal: bool = False):
         assert embed_dims % num_heads == 0
         super().__init__()
@@ -40,6 +42,9 @@ class AttentionLayer(nn.Module):
 
 
 class TransformerBlock(nn.Module):
+    """
+    Basic Transformer Block
+    """
     def __init__(self, embed_dims, num_heads, is_causal_attention=False):
         super(TransformerBlock, self).__init__()
         self.ln1 = nn.LayerNorm(embed_dims)

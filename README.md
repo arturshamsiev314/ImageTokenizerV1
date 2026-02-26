@@ -1,4 +1,4 @@
-## Image tokenizer build from synthetic data
+## Image tokenizer built from synthetic data
 
 This is project builds **Image tokenizer** - a model that takes any image as input and outputs token sequence from predefined token dictionary that. Said sequence acts as instructions for graphic renderer that when executed reconstructs the input image.
 
@@ -20,8 +20,9 @@ tensorboard --logdir runs/vit-tokenizer
 
 
 Further improvement:
-- [ ] Replace causal self-attention with joint-attention for autoregressive image predictor.
+- [ ] Replace causal self-attention with joint-attention for autoregressive image predictor with 2D RoPE for image embeddings.
 - [ ] Use perceptual loss for validation.
+- [ ] Add checkpointing to stop and resume training.
 - [ ] Improve synthetic data generator: start sequence with brushstrokes of bigger size to better imitate human drawing patterns
 - [ ] Enrich synthetic data with stroke data obtained from real world data by using differentiable renderer. Partially inspired by [this project](https://jiupinjia.github.io/neuralpainter/).
 

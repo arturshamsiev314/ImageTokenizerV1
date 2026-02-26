@@ -1,6 +1,6 @@
 import random
 from dataclasses import dataclass
-from typing import List, Tuple
+from typing import List, Tuple, Any
 
 import torch
 
@@ -25,11 +25,14 @@ class Brushstroke:
 
 
 class BrushstrokeTokenizer:
+    """
+    class that contains canvas settings that define mapping for a brushstroke to tokens
+    """
 
-    def __init__(self, canvas_size: int, max_brush_size: int, max_brush_length: int = 20, num_brush_angles: int = 360):
+    def __init__(self, canvas_size: int, max_brush_width: int, max_brush_length: int = 20, num_brush_angles: int = 360):
         super().__init__()
         self.canvas_size = canvas_size
-        self.max_brush_width = max_brush_size
+        self.max_brush_width = max_brush_width
         self.num_brush_angles = num_brush_angles
         self.max_brush_length = max_brush_length
 
@@ -59,7 +62,10 @@ class BrushstrokeTokenizer:
         ]
 
     def get_separator_token(self):
-        # Separator tokens id equals number of all brushstroke tokens
+        """
+        Returns separator tokens id. It equals number of all brushstroke tokens
+        :return: separator tokens id
+        """
         number = self.canvas_size * 2 + self.max_brush_width + self.num_brush_angles + self.max_brush_length + len(
             color_tokens)
 
@@ -95,8 +101,12 @@ class BrushstrokeTokenizer:
             self.canvas_size * 2 + self.max_brush_width + self.num_brush_angles + self.max_brush_length,
         )
 
-    def tokens_to_brushstrokes(self, tokens: List[int]) -> List[Brushstroke]:
-        # Split tokens into brushstroke chunks using the separator
+    def tokens_to_brushstrokes(self, tokens: torch.Tensor) -> List[Brushstroke]:
+        """
+        Converts list of tokens into list of brushstrokes. Can produce incorrect brushstrokes.
+        :param tokens: tensor of int in shape [N] where N - is the number of tokens
+        :return:
+        """
         chunks = []
         current_chunk = []
 
@@ -167,7 +177,7 @@ def hex_to_rgb(hex_str: str) -> tuple:
     return (r, g, b)
 
 
-def render_brushstrokes(canvas: torch.Tensor, brushstrokes: List[Brushstroke]) -> torch.Tensor:
+def render_brushstrokes_on_canvas(brushstrokes: List[Brushstroke], brushstroke_tokenizer: BrushstrokeTokenizer) -> torch.Tensor:
     """
     Renders a list of brushstrokes onto a square canvas (N x N tensor).
     The input canvas is assumed to be filled with zeros.
@@ -178,6 +188,9 @@ def render_brushstrokes(canvas: torch.Tensor, brushstrokes: List[Brushstroke]) -
 
     Returns the painted canvas (new tensor, input canvas is not modified).
     """
+
+    canvas = torch.zeros(brushstroke_tokenizer.canvas_size, brushstroke_tokenizer.canvas_size)
+
     if canvas.ndim != 2 or canvas.shape[0] != canvas.shape[1]:
         raise ValueError("Canvas must be a square 2D tensor (N, N)")
 
@@ -243,37 +256,56 @@ def render_brushstrokes(canvas: torch.Tensor, brushstrokes: List[Brushstroke]) -
 
 
 def render_brushstroke_tokens(batch_of_tokens: torch.Tensor, brushstroke_tokenizer: BrushstrokeTokenizer):
-    canvas_list = []
-
-    for token_seq in batch_of_tokens:
-        token_list = []
-        for token in token_seq:
-            token_list.append(token)
-        brushstrokes = brushstroke_tokenizer.tokens_to_brushstrokes(token_list)
-        emtpy_canvas = torch.zeros(brushstroke_tokenizer.canvas_size, brushstroke_tokenizer.canvas_size)
-        canvas = render_brushstrokes(emtpy_canvas, brushstrokes=brushstrokes)
-        canvas_list.append(canvas)
-
+    canvas_list = [
+        render_brushstrokes_on_canvas(
+            brushstroke_tokenizer.tokens_to_brushstrokes(token_seq),
+            brushstroke_tokenizer
+        )
+        for token_seq in batch_of_tokens
+    ]
     return torch.stack(canvas_list)
 
 
 def generate_canvas_batch(batch_size: int, num_brushstrokes: int, brushstroke_tokenizer: BrushstrokeTokenizer) -> Tuple[torch.Tensor, torch.Tensor]:
-    canvas_list = []
-    canvas_tokens_list = []
+    """
+    Generates random brushstrokes and then returns canvas with brushstrokes rendered on it and returns brushstroke sequence
+    turned into token sequence.
 
-    for _ in range(batch_size):
-        brushstrokes_per_canvas = [brushstroke_tokenizer.get_random_brushstroke() for _ in range(num_brushstrokes)]
-        emtpy_canvas = torch.zeros(brushstroke_tokenizer.canvas_size, brushstroke_tokenizer.canvas_size)
-        canvas = render_brushstrokes(emtpy_canvas, brushstrokes=brushstrokes_per_canvas)
+    :param batch_size:
+    :param num_brushstrokes: Number of brushstrokes on one canvas
+    :param brushstroke_tokenizer: BrushstrokeTokenizer object
+    :return: tuple of canvas batch (B, 3, H, W) and corresponding token batch (B, num_tokens)
+    """
 
-        canvas_tokens = []
-        tokens_list = [brushstroke_tokenizer.to_tokens(b) for b in brushstrokes_per_canvas]
-        for ls in tokens_list:
-            canvas_tokens.extend(ls)
-            canvas_tokens.append(brushstroke_tokenizer.get_separator_token())
-        canvas_tokens.pop()
+    brushstrokes_batch = [
+        [
+            brushstroke_tokenizer.get_random_brushstroke()
+            for _ in range(num_brushstrokes)
+        ]
+        for _ in range(batch_size)
+    ]
+    canvas_batch = torch.stack([
+        render_brushstrokes_on_canvas(brushstrokes_per_canvas, brushstroke_tokenizer)
+        for brushstrokes_per_canvas in brushstrokes_batch
+    ])
+    tokens_batch = torch.stack([
+        torch.as_tensor(brushstroke_seq_to_token_seq(brushstroke_tokenizer, brushstrokes_per_canvas), dtype=torch.long)
+        for brushstrokes_per_canvas in brushstrokes_batch
+    ])
 
-        canvas_list.append(canvas)
-        canvas_tokens_list.append(torch.tensor(canvas_tokens, dtype=torch.long))
+    return canvas_batch, tokens_batch
 
-    return torch.stack(canvas_list), torch.stack(canvas_tokens_list)
+
+def flatten(nested_list):
+    return [item for sublist in nested_list for item in sublist]
+
+
+def brushstroke_seq_to_token_seq(brushstroke_tokenizer: BrushstrokeTokenizer,
+                                 brushstrokes_per_canvas: list[Brushstroke]) -> list[int]:
+    separator_token = brushstroke_tokenizer.get_separator_token()
+    tokens_list = [brushstroke_tokenizer.to_tokens(b) for b in brushstrokes_per_canvas]
+    out_list = [tokens + [separator_token] for tokens in tokens_list]
+
+    return flatten(out_list)[:-1]
+
+

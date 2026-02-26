@@ -6,7 +6,7 @@ from src.model.blocks import TransformerBlock
 
 class ImageEncoderVit(nn.Module):
     """
-
+    ViT model whose job is to pre-process the input image
     """
 
     def __init__(self, embed_dims, num_layers, dims_per_head=32, patch_size=2):
@@ -25,6 +25,12 @@ class ImageEncoderVit(nn.Module):
 
     @staticmethod
     def patchify(image_batch, patch_size):
+        """
+        Turns 4D image tensor into sequence of shape (B, N, C * patch_size^2)
+        :param image_batch: 4D image tensor with shape (B, C, H, W)
+        :param patch_size: Size of patches in pixels
+        :return: Sequence of the image patches with shape (B, N, C * patch_size^2)
+        """
         p = patch_size
         B, C, H, W = image_batch.shape
         h = H // patch_size

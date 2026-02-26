@@ -13,7 +13,7 @@ from src.training.train import run_training
 def main(cfg: DictConfig) -> None:
     brushstroke_tokenizer = BrushstrokeTokenizer(
         canvas_size=cfg.canvas_size,
-        max_brush_size=cfg.max_brush_size,
+        max_brush_width=cfg.max_brush_width,
         max_brush_length=cfg.max_brush_length,
         num_brush_angles=cfg.num_brush_angles
     )

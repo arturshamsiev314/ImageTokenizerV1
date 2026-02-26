@@ -12,7 +12,7 @@ from torchvision.transforms import v2
 from src.data.data_utils import generate_canvas_batch, Brushstroke, BrushstrokeTokenizer
 from src.model.image_encoder import ImageEncoderVit
 from src.model.image_tokenizer import TokenizerModel
-from src.training.inference import reconstruct_image
+from src.training.inference import reconstruct_image_batch
 from src.utils.persistent import save_checkpoint
 
 
@@ -36,7 +36,6 @@ def run_training(cfg: DictConfig, canvas_size: int, image_encoder: ImageEncoderV
     ]))
 
     sample_images, _ = next(iter(torch.utils.data.DataLoader(dataset=hat_dataset, batch_size=35)))
-    # sample_images, sample_tokens = generate_canvas_batch(4, 5)
     sample_images = sample_images[-5:].to(DEVICE)
     for epoch in tqdm(iterable=range(cfg.number_epochs)):
         num_brushstrokes = random.randint(cfg.min_brushstrokes, cfg.max_brushstrokes)
@@ -49,8 +48,8 @@ def run_training(cfg: DictConfig, canvas_size: int, image_encoder: ImageEncoderV
             image_tokens = image_encoder(images)  # (B, iL, C)
 
             # Separates image tokens from 'text' tokens
-            image_sep_token = torch.tensor(brushstroke_tokenizer.get_separator_token(), dtype=torch.long, device=DEVICE).reshape(1, 1).expand(
-                BATCH_SIZE, -1, )
+            image_sep_token = torch.tensor(brushstroke_tokenizer.get_separator_token(), dtype=torch.long, device=DEVICE)
+            image_sep_token = image_sep_token.reshape(1, 1).expand(BATCH_SIZE, -1)
 
             input_tokens = torch.cat((image_sep_token, tokens[:, :-1]), dim=1)
             predicted_logits = tokenizer_model(image_tokens, input_tokens).transpose(1, 2)
@@ -73,9 +72,8 @@ def run_training(cfg: DictConfig, canvas_size: int, image_encoder: ImageEncoderV
                 tokens = tokens.to(DEVICE)
                 with (torch.no_grad()):
                     image_tokens = image_encoder(images)  # (B, iL, C)
-                    image_sep_token = torch.tensor(brushstroke_tokenizer.get_separator_token(), dtype=torch.long, device=DEVICE).reshape(1, 1
-                                                                                                                   ).expand(
-                        BATCH_SIZE, -1, )
+                    image_sep_token = torch.as_tensor(brushstroke_tokenizer.get_separator_token(), dtype=torch.long, device=DEVICE)
+                    image_sep_token = image_sep_token.reshape(1, 1).expand(BATCH_SIZE, -1)
                     input_tokens = torch.cat((image_sep_token, tokens[:, :-1]), dim=1)
                     predicted_logits = tokenizer_model(image_tokens, input_tokens).transpose(1, 2)
 
@@ -86,7 +84,7 @@ def run_training(cfg: DictConfig, canvas_size: int, image_encoder: ImageEncoderV
         if epoch % cfg.save_every_epoch == 0:
             save_checkpoint(image_encoder, None, image_encoder_optimizer, epoch, f"models/tokenizer_img_encoder_{cfg.model_version}")
             save_checkpoint(tokenizer_model, None, tokenizer_model_optimizer, epoch, f"models/tokenizer_auto_{cfg.model_version}")
-            row_compare_img, recon_image = reconstruct_image(sample_images, 120 * 7 - 1, image_encoder, tokenizer_model, brushstroke_tokenizer)
+            row_compare_img, recon_image = reconstruct_image_batch(sample_images, 120 * 7 - 1, image_encoder, tokenizer_model, brushstroke_tokenizer)
             writer.add_image("Sample", row_compare_img, epoch)
             writer.add_scalar("Validation image (MSE loss)", F.mse_loss(recon_image, sample_images, reduction='sum'), epoch)
 

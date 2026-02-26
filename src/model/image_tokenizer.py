@@ -5,6 +5,9 @@ from src.model.blocks import TransformerBlock
 
 
 class TokenizerModel(nn.Module):
+    """
+    Autoregressive token generator. Expects input as [<image tokens>, <sep>, <already predicted brushstroke tokens>]
+    """
     def __init__(self, embed_dims, vocab_length, num_layers, dims_per_head=32):
         super(TokenizerModel, self).__init__()
         self.embeddings = nn.Embedding(vocab_length, embed_dims)
