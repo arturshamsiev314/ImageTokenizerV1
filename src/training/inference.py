@@ -2,6 +2,7 @@ import safetensors.torch
 import torch
 from matplotlib import pyplot as plt
 from omegaconf import DictConfig
+from torch import nn
 from torch.nn import functional as F
 from torchvision.datasets import ImageFolder
 from torchvision.transforms import v2
@@ -10,7 +11,7 @@ from src.data.data_utils import render_brushstroke_tokens, BrushstrokeTokenizer
 from src.utils.model import get_device
 
 
-def run_inference(image_encoder, tokenizer, brushstroke_tokenizer: BrushstrokeTokenizer, cfg: DictConfig):
+def run_inference(image_encoder: nn.Module, tokenizer: nn.Module, brushstroke_tokenizer: BrushstrokeTokenizer, cfg: DictConfig) -> None:
     image_encoder_path = f"models/tokenizer_img_encoder_{cfg.training.model_version}/model.safetensors"
     image_tokenizer_path = f"models/tokenizer_auto_{cfg.training.model_version}/model.safetensors"
     safetensors.torch.load_model(image_encoder, image_encoder_path)
@@ -34,7 +35,7 @@ def run_inference(image_encoder, tokenizer, brushstroke_tokenizer: BrushstrokeTo
     plt.show()
 
 
-def reconstruct_image_batch(source_images, num_tokens, encoder, predictor, brushstroke_tokenizer: BrushstrokeTokenizer):
+def reconstruct_image_batch(source_images: torch.Tensor, num_tokens: int, encoder: nn.Module, predictor: nn.Module, brushstroke_tokenizer: BrushstrokeTokenizer) -> tuple[torch.Tensor, torch.Tensor]:
     """
     Function takes batch of images and runs them through encoder+predictor models pipeline to predict token sequence.
     This token sequence is then transformed into brushstrokes that are rendered on canvas to produce reconstructed image.

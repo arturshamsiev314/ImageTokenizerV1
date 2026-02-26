@@ -3,7 +3,7 @@ import os
 import safetensors.torch
 import torch
 
-def save_checkpoint(model, ema, optimizer, epoch, save_dir):
+def save_checkpoint(model: torch.nn.Module, ema: object | None, optimizer: torch.optim.Optimizer, epoch: int, save_dir: str) -> None:
     os.makedirs(save_dir, exist_ok=True)
 
     model_path = os.path.join(save_dir, 'model.safetensors')
@@ -19,7 +19,7 @@ def save_checkpoint(model, ema, optimizer, epoch, save_dir):
     }, os.path.join(save_dir, 'optimizer.pt'))
 
 
-def load_checkpoint(model, ema, optimizer, save_dir, device="cuda"):
+def load_checkpoint(model: torch.nn.Module, ema: object, optimizer: torch.optim.Optimizer, save_dir: str, device: str = "cuda") -> int:
     model_path = os.path.join(save_dir, 'model.safetensors')
     ema_model_path = os.path.join(save_dir, 'model_ema.safetensors')
     optimizer_path = os.path.join(save_dir, 'optimizer.pt')

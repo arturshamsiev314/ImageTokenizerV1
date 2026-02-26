@@ -16,7 +16,7 @@ from src.training.inference import reconstruct_image_batch
 from src.utils.persistent import save_checkpoint
 
 
-def run_training(cfg: DictConfig, canvas_size: int, image_encoder: ImageEncoderVit, tokenizer_model: TokenizerModel, brushstroke_tokenizer: BrushstrokeTokenizer):
+def run_training(cfg: DictConfig, canvas_size: int, image_encoder: ImageEncoderVit, tokenizer_model: TokenizerModel, brushstroke_tokenizer: BrushstrokeTokenizer) -> None:
     BATCH_SIZE = cfg.batch_size
     DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 

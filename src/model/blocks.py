@@ -45,7 +45,7 @@ class TransformerBlock(nn.Module):
     """
     Basic Transformer Block
     """
-    def __init__(self, embed_dims, num_heads, is_causal_attention=False):
+    def __init__(self, embed_dims: int, num_heads: int, is_causal_attention: bool = False) -> None:
         super(TransformerBlock, self).__init__()
         self.ln1 = nn.LayerNorm(embed_dims)
         self.ln2 = nn.LayerNorm(embed_dims)
@@ -56,7 +56,7 @@ class TransformerBlock(nn.Module):
             nn.Linear(embed_dims * 4, embed_dims),
         )
 
-    def forward(self, x):
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
         x_attn = self.ln1(x)
         x_attn = self.attn(x_attn)
 

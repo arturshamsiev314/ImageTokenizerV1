@@ -9,7 +9,7 @@ class ImageEncoderVit(nn.Module):
     ViT model whose job is to pre-process the input image
     """
 
-    def __init__(self, embed_dims, num_layers, dims_per_head=32, patch_size=2):
+    def __init__(self, embed_dims: int, num_layers: int, dims_per_head: int = 32, patch_size: int = 2) -> None:
         super(ImageEncoderVit, self).__init__()
         num_channels = 3
         self.patch_size = patch_size
@@ -24,7 +24,7 @@ class ImageEncoderVit(nn.Module):
         self.extra = nn.Parameter(torch.rand(1, 2, embed_dims))
 
     @staticmethod
-    def patchify(image_batch, patch_size):
+    def patchify(image_batch: torch.Tensor, patch_size: int) -> torch.Tensor:
         """
         Turns 4D image tensor into sequence of shape (B, N, C * patch_size^2)
         :param image_batch: 4D image tensor with shape (B, C, H, W)
@@ -44,7 +44,7 @@ class ImageEncoderVit(nn.Module):
 
         return batch
 
-    def forward(self, image_batch):
+    def forward(self, image_batch: torch.Tensor) -> torch.Tensor:
         seq = self.patchify(image_batch, self.patch_size)
         seq = self.input_proj(seq)
         seq = torch.cat([seq, self.extra.repeat(image_batch.shape[0], 1, 1)], dim=1)

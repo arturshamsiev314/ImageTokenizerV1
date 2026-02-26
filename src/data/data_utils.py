@@ -1,6 +1,5 @@
 import random
 from dataclasses import dataclass
-from typing import List, Tuple, Any
 
 import torch
 
@@ -61,7 +60,7 @@ class BrushstrokeTokenizer:
             brushstroke.color + self.canvas_size * 2 + self.max_brush_width + self.num_brush_angles + self.max_brush_length,
         ]
 
-    def get_separator_token(self):
+    def get_separator_token(self) -> int:
         """
         Returns separator tokens id. It equals number of all brushstroke tokens
         :return: separator tokens id
@@ -72,7 +71,7 @@ class BrushstrokeTokenizer:
         return number
 
 
-    def get_total_number_of_brush_tokens(self):
+    def get_total_number_of_brush_tokens(self) -> int:
         return self.get_separator_token() + 1
 
 
@@ -92,7 +91,7 @@ class BrushstrokeTokenizer:
             color=random.randint(min_color, max_color),
         )
 
-    def _get_token_start_indices(self):
+    def _get_token_start_indices(self) -> tuple[int, int, int, int, int]:
         return (
             self.canvas_size,
             self.canvas_size * 2,
@@ -101,7 +100,7 @@ class BrushstrokeTokenizer:
             self.canvas_size * 2 + self.max_brush_width + self.num_brush_angles + self.max_brush_length,
         )
 
-    def tokens_to_brushstrokes(self, tokens: torch.Tensor) -> List[Brushstroke]:
+    def tokens_to_brushstrokes(self, tokens: torch.Tensor) -> list[Brushstroke]:
         """
         Converts list of tokens into list of brushstrokes. Can produce incorrect brushstrokes.
         :param tokens: tensor of int in shape [N] where N - is the number of tokens
@@ -141,7 +140,7 @@ class BrushstrokeTokenizer:
         return brushstrokes
 
 
-def hex_to_rgb(hex_str: str) -> tuple:
+def hex_to_rgb(hex_str: str) -> tuple[int, int, int]:
     """
     Convert a hex color string to an RGB tuple.
 
@@ -177,7 +176,7 @@ def hex_to_rgb(hex_str: str) -> tuple:
     return (r, g, b)
 
 
-def render_brushstrokes_on_canvas(brushstrokes: List[Brushstroke], brushstroke_tokenizer: BrushstrokeTokenizer) -> torch.Tensor:
+def render_brushstrokes_on_canvas(brushstrokes: list[Brushstroke], brushstroke_tokenizer: BrushstrokeTokenizer) -> torch.Tensor:
     """
     Renders a list of brushstrokes onto a square canvas (N x N tensor).
     The input canvas is assumed to be filled with zeros.
@@ -255,7 +254,7 @@ def render_brushstrokes_on_canvas(brushstrokes: List[Brushstroke], brushstroke_t
     return painted
 
 
-def render_brushstroke_tokens(batch_of_tokens: torch.Tensor, brushstroke_tokenizer: BrushstrokeTokenizer):
+def render_brushstroke_tokens(batch_of_tokens: torch.Tensor, brushstroke_tokenizer: BrushstrokeTokenizer) -> torch.Tensor:
     canvas_list = [
         render_brushstrokes_on_canvas(
             brushstroke_tokenizer.tokens_to_brushstrokes(token_seq),
@@ -266,7 +265,7 @@ def render_brushstroke_tokens(batch_of_tokens: torch.Tensor, brushstroke_tokeniz
     return torch.stack(canvas_list)
 
 
-def generate_canvas_batch(batch_size: int, num_brushstrokes: int, brushstroke_tokenizer: BrushstrokeTokenizer) -> Tuple[torch.Tensor, torch.Tensor]:
+def generate_canvas_batch(batch_size: int, num_brushstrokes: int, brushstroke_tokenizer: BrushstrokeTokenizer) -> tuple[torch.Tensor, torch.Tensor]:
     """
     Generates random brushstrokes and then returns canvas with brushstrokes rendered on it and returns brushstroke sequence
     turned into token sequence.
@@ -296,7 +295,7 @@ def generate_canvas_batch(batch_size: int, num_brushstrokes: int, brushstroke_to
     return canvas_batch, tokens_batch
 
 
-def flatten(nested_list):
+def flatten(nested_list: list[list[int]]) -> list[int]:
     return [item for sublist in nested_list for item in sublist]
 
 
