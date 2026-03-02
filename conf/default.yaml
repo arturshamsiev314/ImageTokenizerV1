@@ -1,6 +1,7 @@
 defaults:
   - _self_
   - attempt: null
+  - validation_dataset: cifar
 
 mode: training
 canvas_size: 32

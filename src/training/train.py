@@ -3,6 +3,7 @@ import logging
 import random
 
 import torch
+from hydra.utils import instantiate
 from omegaconf import DictConfig
 from torch.nn import functional as F
 from torch.utils.tensorboard import SummaryWriter
@@ -49,12 +50,11 @@ def run_training(cfg: DictConfig, canvas_size: int, image_encoder: ImageEncoderV
     log.info(f"Training epochs {start_epoch} to {cfg.number_epochs - 1} on {DEVICE}")
 
     writer = SummaryWriter(f"runs/vit_tokenizer/{cfg.model_version}")
-    hat_dataset = ImageFolder(cfg.image_dataset, transform=v2.Compose([
-        v2.Resize(canvas_size),
-        v2.ToTensor(),
-    ]))
 
-    sample_images, _ = next(iter(torch.utils.data.DataLoader(dataset=hat_dataset, batch_size=35)))
+    dataset_transforms = v2.Compose([v2.Resize(canvas_size), v2.ToTensor()])
+    validation_dataset = instantiate(cfg.validation_dataset, transform=dataset_transforms)
+
+    sample_images, _ = next(iter(torch.utils.data.DataLoader(dataset=validation_dataset, batch_size=35)))
     sample_images = sample_images[-5:].to(DEVICE)
     for epoch in tqdm(iterable=range(start_epoch, cfg.number_epochs)):
         num_brushstrokes = random.randint(cfg.min_brushstrokes, cfg.max_brushstrokes)

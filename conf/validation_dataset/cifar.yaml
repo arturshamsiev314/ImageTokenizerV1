@@ -1,0 +1,6 @@
+# @package _global_
+training:
+  validation_dataset:
+    _target_: torchvision.datasets.CIFAR10
+    root: ./data
+    download: true

@@ -1,5 +1,6 @@
 import safetensors.torch
 import torch
+from hydra.utils import instantiate
 from matplotlib import pyplot as plt
 from omegaconf import DictConfig
 from torch import nn
@@ -17,12 +18,11 @@ def run_inference(image_encoder: nn.Module, tokenizer: nn.Module, brushstroke_to
     safetensors.torch.load_model(image_encoder, image_encoder_path)
     safetensors.torch.load_model(tokenizer, image_tokenizer_path)
 
-    hat_dataset = ImageFolder(cfg.inference.image_dataset, transform=v2.Compose([
-        v2.Resize(brushstroke_tokenizer.canvas_size),
-        v2.ToTensor(),
-    ]))
 
-    sample_images, _ = next(iter(torch.utils.data.DataLoader(dataset=hat_dataset, batch_size=5)))
+    dataset_transforms = v2.Compose([v2.Resize(cfg.canvas_size), v2.ToTensor()])
+    validation_dataset = instantiate(cfg.validation_dataset, transform=dataset_transforms)
+
+    sample_images, _ = next(iter(torch.utils.data.DataLoader(dataset=validation_dataset, batch_size=5)))
 
     DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     image_encoder.to(DEVICE)

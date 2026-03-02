@@ -1,0 +1,5 @@
+# @package _global_
+training:
+  validation_dataset:
+    _target_: torchvision.datasets.ImageFolder
+    root: "path_to_dataset_folder"
